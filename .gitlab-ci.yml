@@ -1,0 +1,41 @@
+stages:
+  - build
+
+variables:
+  APP_MAIN_SCRIPT: "main.py"
+  APP_NAME: $CI_PROJECT_NAME
+  PACKAGE_VERSION: "$CI_COMMIT_TAG"
+
+# =======================================================
+# Build Stage: 构建 Windows amd64 的 .exe 文件
+# =======================================================
+build_windows:
+  stage: build
+  image: mcr.microsoft.com/windows/servercore:ltsc2022
+  variables:
+    UV_CACHE_DIR: "$CI_PROJECT_DIR/.uv/cache"
+  cache:
+    key:
+      files:
+        - pyproject.toml
+    paths:
+      - .venv/
+      - .uv/cache/
+  before_script:
+    - echo "Verifying pre-installed tools..."
+    - git --version
+    - uv --version
+    - pyenv --version
+    - echo "Activating Python version specified in .python-version file..."
+    - pyenv local
+    - python --version
+    - echo "Installing dependencies from pyproject.toml..."
+    - uv venv
+    - uv sync
+  script:
+    - echo "Running PyInstaller..."
+    - uv run pyinstaller --onefile --windowed --name "$APP_NAME" "$APP_MAIN_SCRIPT"
+    - echo "Build complete. EXE is located in the dist folder."
+    - cd dist
+    - mv "${APP_NAME}.exe" "${APP_NAME}_${PACKAGE_VERSION}_windows_amd64.exe"
+    - echo "Renamed to ${APP_NAME}_${PACKAGE_VERSION}_windows_amd64.exe"
